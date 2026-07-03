@@ -22,6 +22,7 @@ src/main/java/ar/gob/afip/wsaa/
 	Pkcs12Signer.java
 	WSAAClient.java
 	WSConstanciaInscripcionClient.java
+	WSApocClient.java
 	AuthResponseParser.java
 	AuthCredentials.java
 	Main.java
@@ -43,7 +44,7 @@ wsaa.endpoint=https://wsaahomo.afip.gov.ar/ws/services/LoginCms
 wsaa.service=ws_sr_constancia_inscripcion
 
 # Certificado con clave privada en formato PKCS#12
-certificate.pkcs12.path=/ruta/a/tu/certificado.p12
+certificate.pkcs12.path=certs/certificado.p12
 certificate.pkcs12.password=CAMBIAR_PASSWORD
 
 # Alias opcional dentro del PKCS#12
@@ -52,10 +53,18 @@ certificate.pkcs12.alias=
 # Minutos de validez del TRA
 tra.validity.minutes=10
 
+# Consultas opcionales luego de WSAA: constancia | wsapoc | both | none
+ws.optional.queries.mode=both
+
 # WS_SR_constancia_inscripcion (opcional)
 ws.sr.constancia.endpoint=https://awshomo.afip.gov.ar/sr-padron/webservices/personaServiceA5
 ws.sr.constancia.cuitRepresentada=20123456789
 ws.sr.constancia.idPersona=20123456789
+
+# Padron apocrifos wsapoc (opcional)
+ws.apoc.endpoint=https://eapoc-ws-qaext.afip.gob.ar/Service.asmx
+ws.apoc.cuitDelegado=20123456789
+ws.apoc.cuitConsulta=20123456789
 ```
 
 ## Flujo implementado
@@ -65,6 +74,7 @@ ws.sr.constancia.idPersona=20123456789
 3. Invocacion SOAP `loginCms` contra WSAA
 4. Parseo de `loginTicketResponse` para extraer `token` y `sign`
 5. (Opcional) Invocacion a `WS_SR_constancia_inscripcion.getPersona`
+6. (Opcional) Invocacion a `wsapoc.GetPublicacionAPOC`
 
 ## Ejemplo de TRA generado
 
@@ -94,9 +104,20 @@ mvn clean package
 mvn -q exec:java -Dexec.mainClass="ar.gob.afip.wsaa.Main"
 ```
 
+El `main` ejecuta consultas opcionales segun `ws.optional.queries.mode`:
+
+- `constancia`: solo `getPersona(...)`
+- `wsapoc`: solo `GetPublicacionAPOC(...)`
+- `both`: ejecuta ambas
+- `none`: no ejecuta consultas opcionales
+
 Si completas propiedades de constancia en `application.properties`, el `main` tambien llama:
 
 - `getPersona(token, sign, cuitRepresentada, idPersona)`
+
+Si completas propiedades de wsapoc en `application.properties`, el `main` tambien llama:
+
+- `GetPublicacionAPOC(Credencial, cuit)`
 
 y muestra el XML de respuesta en consola.
 

@@ -47,6 +47,10 @@ public class AppConfig {
         return Long.parseLong(value);
     }
 
+    public String getOptionalQueriesMode() {
+        return properties.getProperty("ws.optional.queries.mode", "both").trim().toLowerCase();
+    }
+
     public String getConstanciaEndpoint() {
         return properties.getProperty("ws.sr.constancia.endpoint", "").trim();
     }
@@ -57,6 +61,18 @@ public class AppConfig {
 
     public String getConstanciaIdPersona() {
         return properties.getProperty("ws.sr.constancia.idPersona", "").trim();
+    }
+
+    public String getApocEndpoint() {
+        return properties.getProperty("ws.apoc.endpoint", "").trim();
+    }
+
+    public String getApocCuitDelegado() {
+        return properties.getProperty("ws.apoc.cuitDelegado", "").trim();
+    }
+
+    public String getApocCuitConsulta() {
+        return properties.getProperty("ws.apoc.cuitConsulta", "").trim();
     }
 
     private String getRequired(String key) {
