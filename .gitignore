@@ -1,0 +1,5 @@
+# Build output
+/target/
+
+# Local certificates (never commit private keys/certs)
+/certs/

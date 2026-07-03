@@ -38,8 +38,7 @@ public class Main {
             System.out.println("TOKEN:\n" + credentials.getToken());
             System.out.println("\nSIGN:\n" + credentials.getSign());
 
-            // Paso opcional: consumo de WS_SR_constancia_inscripcion.
-            executeConstanciaQueryIfConfigured(config, credentials);
+            executeOptionalQueries(config, credentials);
         } catch (Exception e) {
             System.err.println("Error ejecutando autenticacion WSAA: " + e.getMessage());
             e.printStackTrace(System.err);
@@ -61,6 +60,51 @@ public class Main {
         String responseXml = constanciaClient.getPersona(endpoint, credentials, cuitRepresentada, idPersona);
 
         System.out.println("\nRespuesta WS_SR_constancia_inscripcion (getPersona):");
+        System.out.println(responseXml);
+    }
+
+    private static void executeOptionalQueries(AppConfig config, AuthCredentials credentials) throws Exception {
+        String mode = config.getOptionalQueriesMode();
+
+        if ("constancia".equals(mode)) {
+            executeConstanciaQueryIfConfigured(config, credentials);
+            return;
+        }
+
+        if ("wsapoc".equals(mode) || "apoc".equals(mode)) {
+            executeApocQueryIfConfigured(config, credentials);
+            return;
+        }
+
+        if ("both".equals(mode)) {
+            executeConstanciaQueryIfConfigured(config, credentials);
+            executeApocQueryIfConfigured(config, credentials);
+            return;
+        }
+
+        if ("none".equals(mode)) {
+            System.out.println("\nConsultas opcionales omitidas por configuracion (ws.optional.queries.mode=none).");
+            return;
+        }
+
+        System.out.println("\nValor no valido para ws.optional.queries.mode: " + mode);
+        System.out.println("Valores soportados: constancia, wsapoc, both, none.");
+    }
+
+    private static void executeApocQueryIfConfigured(AppConfig config, AuthCredentials credentials) throws Exception {
+        String endpoint = config.getApocEndpoint();
+        String cuitDelegado = config.getApocCuitDelegado();
+        String cuitConsulta = config.getApocCuitConsulta();
+
+        if (endpoint.isEmpty() || cuitDelegado.isEmpty() || cuitConsulta.isEmpty()) {
+            System.out.println("\nConsulta wsapoc omitida (faltan propiedades opcionales).");
+            return;
+        }
+
+        WSApocClient apocClient = new WSApocClient();
+        String responseXml = apocClient.getPublicacionAPOC(endpoint, credentials, cuitDelegado, cuitConsulta);
+
+        System.out.println("\nRespuesta wsapoc (GetPublicacionAPOC):");
         System.out.println(responseXml);
     }
 }

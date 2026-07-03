@@ -1,6 +1,7 @@
 package ar.gob.afip.wsaa;
 
 import javax.xml.soap.MessageFactory;
+import javax.xml.soap.MimeHeaders;
 import javax.xml.soap.Name;
 import javax.xml.soap.SOAPBody;
 import javax.xml.soap.SOAPBodyElement;
@@ -49,6 +50,10 @@ public class WSAAClient {
 
         SOAPElement in0 = operation.addChildElement("in0");
         in0.addTextNode(cmsBase64);
+
+        // WSAA (SOAP 1.1) requiere header SOAPAction para aceptar loginCms.
+        MimeHeaders headers = message.getMimeHeaders();
+        headers.setHeader("SOAPAction", "\"\"");
 
         message.saveChanges();
         return message;
