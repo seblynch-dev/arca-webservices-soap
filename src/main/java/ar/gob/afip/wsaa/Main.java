@@ -1,11 +1,12 @@
 package ar.gob.afip.wsaa;
 
+import java.time.Duration;
+
 /**
  * Ejecucion end-to-end del flujo WSAA:
- * 1) Genera TRA
- * 2) Firma CMS
- * 3) Invoca loginCms
- * 4) Extrae Token y Sign
+ * 1) Reutiliza el TA cacheado si sigue vigente
+ * 2) Si no hay TA valido: genera TRA, firma CMS, invoca loginCms
+ * 3) Extrae Token y Sign
  */
 public class Main {
 
@@ -15,28 +16,14 @@ public class Main {
         try {
             AppConfig config = new AppConfig(configPath);
 
-            LoginTicketRequestGenerator traGenerator = new LoginTicketRequestGenerator();
-            String traXml = traGenerator.generate(config.getService(), config.getTraValidityMinutes());
-
-            System.out.println("TRA generado:");
-            System.out.println(traXml);
-
-            Pkcs12Signer signer = new Pkcs12Signer();
-            String cmsBase64 = signer.signTra(
-                    traXml,
-                    config.getPkcs12Path(),
-                    config.getPkcs12Password(),
-                    config.getPkcs12Alias());
-
-            WSAAClient wsaaClient = new WSAAClient();
-            String loginTicketResponseXml = wsaaClient.loginCms(config.getWsaaEndpoint(), cmsBase64);
-
-            AuthResponseParser parser = new AuthResponseParser();
-            AuthCredentials credentials = parser.parse(loginTicketResponseXml);
+            AuthCredentials credentials = obtainCredentials(config);
 
             System.out.println("\nAutenticacion WSAA OK");
             System.out.println("TOKEN:\n" + credentials.getToken());
             System.out.println("\nSIGN:\n" + credentials.getSign());
+            if (credentials.getExpirationTime() != null) {
+                System.out.println("\nTA valido hasta: " + credentials.getExpirationTime());
+            }
 
             executeOptionalQueries(config, credentials);
         } catch (Exception e) {
@@ -44,6 +31,59 @@ public class Main {
             e.printStackTrace(System.err);
             System.exit(1);
         }
+    }
+
+    /**
+     * Devuelve credenciales validas: reutiliza el TA cacheado si sigue vigente y solo
+     * solicita uno nuevo a WSAA cuando es necesario. Esto evita el fault
+     * "El CEE ya posee un TA valido para el acceso al WSN solicitado".
+     */
+    private static AuthCredentials obtainCredentials(AppConfig config) throws Exception {
+        String service = config.getService();
+        Duration safetyMargin = Duration.ofMinutes(config.getTaCacheSafetyMarginMinutes());
+
+        TokenCache tokenCache = new TokenCache(config.getTaCacheDir());
+        AuthResponseParser parser = new AuthResponseParser();
+
+        String cachedResponseXml = tokenCache.load(service);
+        if (cachedResponseXml != null) {
+            try {
+                AuthCredentials cached = parser.parse(cachedResponseXml);
+                if (cached.isValid(safetyMargin)) {
+                    System.out.println("TA cacheado vigente reutilizado para el servicio: " + service);
+                    return cached;
+                }
+                System.out.println("TA cacheado vencido o proximo a expirar. Se solicitara uno nuevo.");
+            } catch (Exception e) {
+                System.out.println("No se pudo leer el TA cacheado (" + e.getMessage() + "). Se solicitara uno nuevo.");
+            }
+        }
+
+        return requestNewCredentials(config, tokenCache, parser);
+    }
+
+    private static AuthCredentials requestNewCredentials(AppConfig config, TokenCache tokenCache, AuthResponseParser parser)
+            throws Exception {
+        LoginTicketRequestGenerator traGenerator = new LoginTicketRequestGenerator();
+        String traXml = traGenerator.generate(config.getService(), config.getTraValidityMinutes());
+
+        System.out.println("TRA generado:");
+        System.out.println(traXml);
+
+        Pkcs12Signer signer = new Pkcs12Signer();
+        String cmsBase64 = signer.signTra(
+                traXml,
+                config.getPkcs12Path(),
+                config.getPkcs12Password(),
+                config.getPkcs12Alias());
+
+        WSAAClient wsaaClient = new WSAAClient();
+        String loginTicketResponseXml = wsaaClient.loginCms(config.getWsaaEndpoint(), cmsBase64);
+
+        AuthCredentials credentials = parser.parse(loginTicketResponseXml);
+        tokenCache.save(config.getService(), loginTicketResponseXml);
+
+        return credentials;
     }
 
     private static void executeConstanciaQueryIfConfigured(AppConfig config, AuthCredentials credentials) throws Exception {

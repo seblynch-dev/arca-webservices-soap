@@ -47,6 +47,15 @@ public class AppConfig {
         return Long.parseLong(value);
     }
 
+    public String getTaCacheDir() {
+        return properties.getProperty("ta.cache.dir", "ta-cache").trim();
+    }
+
+    public long getTaCacheSafetyMarginMinutes() {
+        String value = properties.getProperty("ta.cache.safety.margin.minutes", "10").trim();
+        return Long.parseLong(value);
+    }
+
     public String getOptionalQueriesMode() {
         return properties.getProperty("ws.optional.queries.mode", "both").trim().toLowerCase();
     }

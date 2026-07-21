@@ -3,3 +3,6 @@
 
 # Local certificates (never commit private keys/certs)
 /certs/
+
+# Cached WSAA access tokens (TA) - never commit tokens
+/ta-cache/
