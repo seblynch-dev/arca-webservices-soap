@@ -7,9 +7,11 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 
 /**
- * Parsea loginTicketResponse y extrae Token y Sign.
+ * Parsea loginTicketResponse y extrae Token, Sign y expirationTime.
  */
 public class AuthResponseParser {
 
@@ -22,8 +24,21 @@ public class AuthResponseParser {
 
         String token = getRequiredTagValue(doc, "token");
         String sign = getRequiredTagValue(doc, "sign");
+        Instant expirationTime = parseExpirationTime(doc);
 
-        return new AuthCredentials(token, sign);
+        return new AuthCredentials(token, sign, expirationTime);
+    }
+
+    private Instant parseExpirationTime(Document doc) {
+        NodeList nodes = doc.getElementsByTagName("expirationTime");
+        if (nodes == null || nodes.getLength() == 0) {
+            return null;
+        }
+        String value = nodes.item(0).getTextContent();
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        return OffsetDateTime.parse(value.trim()).toInstant();
     }
 
     private String getRequiredTagValue(Document doc, String tagName) {
